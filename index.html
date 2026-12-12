@@ -659,7 +659,7 @@ function studyScheduleRetry(){
  studyRetryTimer=setTimeout(function(){studyRetryTimer=null;void studyFlush();},delay);
 }
 window.addEventListener('message',function(event){
- if(!studyBridgeFrame||event.source!==studyBridgeFrame.contentWindow)return;
+ if(!studyBridgeFrame)return;
  const msg=event.data||{};
  if(msg.type==='factor-adventure-bridge-ready'){
   const configured=String(FACTOR_STUDY_CONFIG.bridgeOrigin||'').replace(/\/$/,'');
@@ -793,3 +793,4 @@ GAME_ACTIONS.submit=submit;GAME_ACTIONS.next=next;GAME_ACTIONS.showHint=showHint
 
 render();
 </script></body></html>
+
