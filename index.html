@@ -564,6 +564,7 @@ const FACTOR_STUDY_CONFIG=Object.freeze(Object.assign({
 },window.FACTOR_STUDY_CONFIG||{}));
 const studyState={status:FACTOR_STUDY_CONFIG.bridgeUrl?'準備連線':'尚未設定後端',message:'',busy:false};
 let studyBridgeFrame=null;
+let studyBridgeWindow=null;
 let studySessionId='';
 let studySubmissionOrder=0;
 let studyCompletionSent=false;
@@ -664,10 +665,12 @@ window.addEventListener('message',function(event){
  if(msg.type==='factor-adventure-bridge-ready'){
   const configured=String(FACTOR_STUDY_CONFIG.bridgeOrigin||'').replace(/\/$/,'');
   if(configured&&configured!==event.origin){studySetStatus('error','Apps Script bridge origin 與設定不一致。');return;}
+  studyBridgeWindow=event.source;
   studyBridgeOrigin=event.origin;studySetStatus('queued','Apps Script bridge 已確認，等待資料回執。');void studyFlush();return;
  }
  if(msg.type!=='factor-adventure-result'||typeof msg.requestId!=='string')return;
  if(studyBridgeOrigin&&event.origin!==studyBridgeOrigin)return;
+ if(studyBridgeWindow&&event.source!==studyBridgeWindow)return;
  const pending=studyPending.get(msg.requestId);if(!pending)return;
  studyPending.delete(msg.requestId);clearTimeout(pending.timer);
  if(msg.ok===false)pending.reject(new Error(String(msg.error||'Apps Script 回傳失敗')));
@@ -675,12 +678,12 @@ window.addEventListener('message',function(event){
 });
 function studyPostBatch(batch){
  studyEnsureBridge();
- if(!studyBridgeFrame||!studyBridgeFrame.contentWindow||!studyBridgeOrigin)return Promise.reject(new Error('研究 bridge 尚未完成來源確認'));
+ if(!studyBridgeWindow||!studyBridgeOrigin)return Promise.reject(new Error('研究 bridge 尚未完成來源確認'));
  return new Promise(function(resolve,reject){
   const requestId=studyId('req');
   const timer=setTimeout(function(){studyPending.delete(requestId);reject(new Error('等待 Apps Script 回執逾時'));},20000);
   studyPending.set(requestId,{resolve:resolve,reject:reject,timer:timer});
-  studyBridgeFrame.contentWindow.postMessage({type:'factor-adventure-submit',requestId:requestId,payload:{records:batch}},studyBridgeOrigin);
+  studyBridgeWindow.postMessage({type:'factor-adventure-submit',requestId:requestId,payload:{records:batch}},studyBridgeOrigin);
  });
 }
 async function studyFlush(){
