@@ -175,8 +175,8 @@ function confirmStudent(event){
  event.preventDefault();
  const input=document.querySelector('#student-entry');
  const code=String(input?.value||'').trim().toUpperCase();
- if(!/^(S(?:0[1-9]|1[0-2]|1[4-9]|2[0-6])|TEST01)$/.test(code)){
-  state.loginError='請輸入有效匿名學生代碼（S01～S26，依名冊不含 S13），或測試代碼 TEST01。';
+ if(!/^(S(?:0[1-9]|1[0-3]|1[4-9]|2[0-6])|TEST01)$/.test(code)){
+  state.loginError='請輸入有效匿名學生代碼（S01～S26），或測試代碼 TEST01。';
   const error=document.querySelector('#login-error');if(error){error.textContent=state.loginError;error.className='login-error';}
   input?.focus();return;
  }
