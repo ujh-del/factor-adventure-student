@@ -9,6 +9,7 @@ window.FACTOR_STUDY_CONFIG = Object.freeze({
   bridgeUrl: 'https://script.google.com/macros/s/AKfycbxKxu2nFPEAodFMgS2xgaxL9_jCM49OWewvrCs3Ci5tPjL7-LFXe5GMFROxs3EVC0gS/exec',
   bridgeOrigin: 'https://n-pu22q2mwkabzbd2knocza22dtk3lmf3qs2gu52a-1lu-script.googleusercontent.com',
   studySessionCode: 'V1-TECH-TEST',
+  dataMode: 'TECH_TEST',
   cycle: 'V1',
   appVersion: 'storybook-garden-official-v1',
   maxQueue: 1000
