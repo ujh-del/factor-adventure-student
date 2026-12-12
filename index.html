@@ -763,7 +763,12 @@ function studyCaptureSubmission(originalSubmit){
  };
  const event=studyRecord('events',{event_id:studyId('evt'),event_type:'answer_submitted',payload:base});
  const result=studyRecord('results',Object.assign({record_type:'answer_submission'},base));
- const records=[event,result];
+ const assessment=studyRecord('assessment',{
+  record_type:'assessment_item',assessment_type:'game_answer',
+  item_id:base.item_id,answer:base.answer,answer_json:base.answer_json,
+  correct:base.correct
+ });
+ const records=[event,result,assessment];
  if(handwritingId)records.push(studyRecord('handwriting',{
   handwriting_id:handwritingId,level_id:levelId,question_index:qid+1,
   submission_id:submissionId,vector_format:'array_xy_v1',strokes:strokes
