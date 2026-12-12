@@ -132,7 +132,7 @@
 .report-actions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
 .report-actions button,.report-card button{min-height:48px}
 .report-panel{padding:19px;background:#fffefa;border-radius:22px;border:2px solid #e4ecda;margin-top:17px}
-.report-badge{display:inline-block;background:#fff1cc;color:#835c22;padding:5px 10px;border-radius:99px;font-size:12px;font-weight:800}
+.report-badge{display:inline-block;background:#fff1cc;color:#835c22;padding:5px 10px;border-radius:99px;font-size:12px;font-weight:800}.study-sync-message{display:none;max-width:330px;color:#8c4a2a;font-size:12px;line-height:1.35}.study-sync-message.show{display:inline-block}.study-retry{min-height:42px!important;font-size:13px!important}@media(max-width:760px){.study-sync-message{width:100%;order:3}.study-retry{width:100%}}
 @media(max-width:600px){.report-grid{grid-template-columns:1fr}.report-table{font-size:12px}}
 
 /* 每次進關前輸入匿名代碼；平板輸入區不小於 48px */
@@ -156,7 +156,7 @@ const state={screen:'home',world:0,pendingLevel:null,loginError:'',level:0,quest
 const store=()=>{if(!currentStudent)return;try{localStorage.setItem(studentDataPrefix+currentStudent,JSON.stringify(saved))}catch{}};
 const factors=n=>Array.from({length:n},(_,i)=>i+1).filter(x=>n%x===0);
 const gcd=(a,b)=>b?gcd(b,a%b):a;const lcm=(a,b)=>a/gcd(a,b)*b;
-function navbar(){return `<div class="bar"><div><div class="logo">✦ 因倍數大冒險</div><div class="small">童話花園｜國小五年級數學互動遊戲${currentStudent?'｜目前：'+esc(currentStudent):''}</div></div><span class="preview study-status" aria-live="polite">${studyStatusLabel()}</span><button class="back" data-game-click="go('report')">📋 學習總表</button><button class="back" data-game-click="go('home')">🗺️ 冒險地圖</button></div>`}
+function navbar(){return `<div class="bar"><div><div class="logo">✦ 因倍數大冒險</div><div class="small">童話花園｜國小五年級數學互動遊戲${currentStudent?'｜目前：'+esc(currentStudent):''}</div></div><span class="preview study-status" aria-live="polite">${studyStatusLabel()}</span><span class="study-sync-message" role="status" aria-live="polite"></span><button class="back study-retry" type="button" hidden data-game-click="retryStudySync">重新同步</button><button class="back" data-game-click="go('report')">📋 學習總表</button><button class="back" data-game-click="go('home')">🗺️ 冒險地圖</button></div>`}
 function shell(inner){$('#app').innerHTML=`<div class="shell">${navbar()}${inner}<div class="footer">GitHub Pages 學生端｜<span class="study-footer-status">${studyStatusLabel()}</span>｜正式研究須待研究程序確認後開始</div></div>`;if(state.screen==='game'&&data.levels[state.level][0]==='5-3')attachInk()}
 function go(screen){state.screen=screen;render();window.scrollTo(0,0)}
 function world(i){state.world=i;go('world')}
@@ -519,7 +519,7 @@ function attachInk(){
 
 // 所有按鈕改用事件代理；避免 inline onclick 在部分預覽或 WebView 失效。
 const GAME_ACTIONS={go,world,level,changeClock,changeNumeric,changeTry,clearInk,
- exportHandwritingRecord,exportInk,exportLearningReport,next,pick,setClock,showHint,submit};
+ exportHandwritingRecord,exportInk,exportLearningReport,next,pick,setClock,showHint,submit,retryStudySync};
 document.addEventListener('click',function(event){
  const node=event.target.closest('[data-game-click]');
  if(!node||node.disabled)return;
@@ -577,7 +577,7 @@ const studyPending=new Map();
 function studyStatusLabel(){
  if(studyState.status==='synced')return '🌐 研究資料：已同步';
  if(studyState.status==='queued')return '⏳ 研究資料：待同步 '+studyQueue().length+' 筆';
- if(studyState.status==='error')return '⚠️ 研究資料：待重試';
+ if(studyState.status==='error')return '⚠️ 研究資料：同步失敗（請重試）';
  if(!FACTOR_STUDY_CONFIG.bridgeUrl)return '🧪 隔離測試：尚未設定後端';
  return '🌐 研究資料：連線準備中';
 }
@@ -585,7 +585,10 @@ function studySetStatus(status,message){
  studyState.status=status;studyState.message=message||'';studyUpdateStatusNodes();
 }
 function studyUpdateStatusNodes(){
- document.querySelectorAll('.study-status,.study-footer-status').forEach(node=>{node.textContent=studyStatusLabel();node.title=studyState.message||'研究資料同步狀態';});
+ const message=studyState.message||'研究資料同步狀態';
+ document.querySelectorAll('.study-status,.study-footer-status').forEach(node=>{node.textContent=studyStatusLabel();node.title=message;});
+ document.querySelectorAll('.study-sync-message').forEach(node=>{node.textContent=studyState.status==='error'?'原因：'+message:'';node.classList.toggle('show',studyState.status==='error');});
+ document.querySelectorAll('.study-retry').forEach(node=>{node.hidden=studyState.status!=='error'||studyState.busy;});
 }
 function studyUpdateStaticCopy(){
  document.querySelectorAll('.small').forEach(node=>{
@@ -614,6 +617,7 @@ function studyRecord(kind,data){
   study_session_code:String(FACTOR_STUDY_CONFIG.studySessionCode||'').trim(),
   cycle:String(FACTOR_STUDY_CONFIG.cycle||'V1'),
   app_version:String(FACTOR_STUDY_CONFIG.appVersion||''),
+  data_mode:String(FACTOR_STUDY_CONFIG.dataMode||'TECH_TEST'),
   session_id:state.studySessionId||studySessionId,
   play_number:Number(state.studyPlayNumber||0),
   at:new Date().toISOString()
@@ -647,7 +651,7 @@ function studyEnqueue(records){
 function studyEnsureBridge(){
  if(!FACTOR_STUDY_CONFIG.bridgeUrl||studyBridgeFrame)return;
  const frame=document.createElement('iframe');
- frame.id='factor-study-bridge';frame.title='研究資料同步';frame.hidden=true;
+ frame.id='factor-study-bridge';frame.title='研究資料同步';frame.setAttribute('aria-hidden','true');frame.style.cssText='position:fixed;width:1px;height:1px;left:-10000px;top:-10000px;border:0;opacity:0;pointer-events:none;';
  const sep=String(FACTOR_STUDY_CONFIG.bridgeUrl).includes('?')?'&':'?';
  frame.src=String(FACTOR_STUDY_CONFIG.bridgeUrl)+sep+'view=bridge';
  document.body.appendChild(frame);studyBridgeFrame=frame;
@@ -658,6 +662,11 @@ function studyScheduleRetry(){
  if(studyRetryTimer||!studyQueue().length||!FACTOR_STUDY_CONFIG.bridgeUrl)return;
  const delay=studyRetryDelay;studyRetryDelay=Math.min(studyRetryDelay*2,30000);
  studyRetryTimer=setTimeout(function(){studyRetryTimer=null;void studyFlush();},delay);
+}
+function retryStudySync(){
+ studyCancelRetry();studyRetryDelay=1000;
+ if(!studyQueue().length){studySetStatus('synced','目前沒有待同步資料。');return;}
+ studySetStatus('queued','已手動要求重新同步，正在等待 Apps Script 回執。');void studyFlush();
 }
 window.addEventListener('message',function(event){
  if(!studyBridgeFrame)return;
@@ -701,7 +710,8 @@ async function studyFlush(){
   studyRetryDelay=1000;studyCancelRetry();
   studySetStatus('synced','最近一批資料已收到 Apps Script 回執並完成去重寫入。');
  }catch(error){
-  studySetStatus('error','資料尚未確認寫入；系統會保留佇列並自動重試。');studyScheduleRetry();
+  const reason=String(error&&error.message||error||'未知錯誤').replace(/\s+/g,' ').slice(0,180);
+  studySetStatus('error','資料尚未確認寫入：'+reason+'；系統會保留佇列並自動重試。');studyScheduleRetry();
  }finally{studyState.busy=false;studyUpdateStatusNodes();}
 }
 window.addEventListener('online',function(){studyEnsureBridge();void studyFlush();});
