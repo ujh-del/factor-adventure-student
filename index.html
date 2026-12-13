@@ -191,7 +191,7 @@ function startLevel(i){
  if(!currentStudent)return level(i);
  state.level=i;state.question=0;state.tries=Array(data.levels[i][3].length).fill(0);state.hintsByQuestion=Array(data.levels[i][3].length).fill(0);state.questionOutcome=Array(data.levels[i][3].length).fill(null);state.questionSubmissions=Array.from({length:data.levels[i][3].length},()=>[]);state.runStart=new Date().toISOString();state.handwritingByQuestion={};state.levelHintUsed=false;state.passed=false;reset();go('game')
 }
-function reset(){state.chosen=[];state.answer='';state.assign=[];state.feedback='';state.hint='';state.hintStep=0;state.clockTime=0;state.ink=(state.handwritingByQuestion[state.question]||[]).map(line=>line.map(p=>({...p})));state.tryCount=1;state.inquiry={phase:0,prediction:'',reason:'',observation:'',explanation:'',actions:0,done:false};state.jumpSteps=0;state.joinA=1;state.joinB=1}
+function reset(){state.chosen=[];state.answer='';state.assign=[];state.feedback='';state.hint='';state.hintStep=0;state.clockTime=0;state.ink=(state.handwritingByQuestion[state.question]||[]).map(line=>line.map(p=>({...p})));state.tryCount=1;state.inquiry={phase:0,prediction:'',reason:'',observation:'',explanation:'',actions:0,history:[],done:false};state.jumpSteps=0;state.joinA=1;state.joinB=1}
 function item(){return data.levels[state.level][3][state.question]}
 function prompt(t){const n=t.nums;switch(t.kind){case'rect':return `使用 ${n[0]} 個方塊，選出所有能排成完整長方形的「每行方塊數」。`;case'multiples':return `在 ${n[1]}～${n[2]} 中，找出所有 ${n[0]} 的正倍數。`;case'digits':return `挑出所有 ${n[0]} 的倍數（可選多個）。`;case'intersection':return `找出 ${n[0]} 和 ${n[1]} 的所有公因數。`;case'number':case'listmultiples':return t.desc;case'classify':return '請把四張生活任務卡，分別放到正確的數學概念分類。';default:return t.desc}}
 function expected(t){const n=t.nums;switch(t.kind){case'factors':case'rect':return factors(n[0]);case'multiples':return Array.from({length:n[2]-n[1]+1},(_,i)=>n[1]+i).filter(x=>x%n[0]===0);case'digits':return n[1].filter(x=>x%n[0]===0);case'intersection':return factors(n[0]).filter(x=>n[1]%x===0);case'listmultiples':return Array.from({length:n[1]},(_,i)=>n[0]*(i+1));case'gcd':return gcd(n[0],n[1]);case'lcm':return lcm(n[0],n[1]);case'classify':return n.map(x=>x[1])}}
@@ -299,8 +299,8 @@ function syncVisual(a,b,showSolution=false){
   const onA=now%a===0,onB=now%b===0;
   const seconds=Array.from({length:limit+1},(_,i)=>i);
   const cell=(t,kind)=>{
-    const marked=t>0&&(kind==='a'?t%a===0:kind==='b'?t%b===0:t%a===0&&t%b===0);
-    const both=t>0&&t%a===0&&t%b===0;
+    const marked=(showSolution||t<=now)&&t>0&&(kind==='a'?t%a===0:kind==='b'?t%b===0:t%a===0&&t%b===0);
+    const both=(showSolution||t<=now)&&t>0&&t%a===0&&t%b===0;
     return `<span class="sync-cell ${both?'both':marked?(kind==='a'?'a-hit':'b-hit'):''} ${t===now?'now':''}" aria-label="${t}秒${marked?'閃燈':'不閃'}">${kind==='time'?t:marked?(both?'⭐':'●'):'·'}</span>`;
   };
   return `<section class="sync-board" aria-label="第4-3關雙燈同步時間線">
@@ -330,7 +330,7 @@ function setClock(t,live=false){
  if(!live){render();return;}
  // 拖曳時只更新畫面面板，不替換滑桿本身，避免 iPad 滑動中斷。
  const panel=document.querySelector('.sync-board');
- if(panel){const wrapper=document.createElement('div');wrapper.innerHTML=syncVisual(a,b,false);panel.replaceWith(wrapper.firstElementChild)}
+ if(panel){const wrapper=document.createElement('div');wrapper.innerHTML=syncVisual(a,b,false);const fresh=wrapper.firstElementChild;for(const selector of ['.sync-time','.sync-lights','.sync-controls','.sync-message','.sync-grid']){const old=panel.querySelector(selector),updated=fresh.querySelector(selector);if(old&&updated)old.innerHTML=updated.innerHTML;}}
 }
 function changeClock(delta){setClock((Number(state.clockTime)||0)+delta)}
 
@@ -439,7 +439,7 @@ function submitFinalChallenge(){
  if(Array.isArray(ex)){
    const vals=parseAnswerList(raw);
    valid=!!vals;
-   good=valid&&vals.length===ex.length&&ex.every(v=>vals.includes(v));
+   good=valid&&vals.length===ex.length&&ex.every((v,i)=>t.kind==='listmultiples'?v===vals[i]:vals.includes(v));
  }else{
    valid=/^\d+$/.test(raw);
    good=valid&&Number(raw)===ex;
@@ -455,17 +455,17 @@ function submitFinalChallenge(){
  if(state.tries[qid]>=3){
    state.questionOutcome[qid]='再加油';state.passed=true;
    state.feedback='💪 這一題先記錄為「再加油！」，接著挑戰下一個概念。';
-   // Immediate progression, no extra click after the third wrong answer.
-   next();return;
+   // The study wrapper advances only after the submission has been queued.
+   render();return;
  }
  state.feedback=`這次還沒答對，已嘗試 ${state.tries[qid]}／3 次。你可以繼續思考後再次送出。`;
  state.answer='';render();
 }
 function submit(){if(state.passed)return;if(data.levels[state.level][0]==='5-3'){submitFinalChallenge();return;}const t=item(),ex=expected(t);let good=false;
-if(Array.isArray(ex)&&t.kind==='classify'){good=ex.every((v,i)=>v===state.assign[i]);if(state.assign.some(x=>!x)||state.assign.length!==ex.length){state.feedback='請先完成所有任務的分類。';render();return}}
+if(Array.isArray(ex)&&t.kind==='classify'){good=ex.every((v,i)=>v===state.assign[i]);if(state.assign.length!==ex.length||!ex.every((_,i)=>Boolean(state.assign[i]))){state.feedback='請先完成所有任務的分類。';render();return}}
 else if(Array.isArray(ex)){good=state.chosen.length===ex.length&&ex.every(x=>state.chosen.includes(x));if(!state.chosen.length){state.feedback='請先選出你的答案。';render();return}}
-else {if(state.answer.trim()===''){state.feedback='請先輸入答案。';render();return}good=Number(state.answer)===ex}
-state.tries[state.question]++;state.passed=good;state.feedback=good?'🎉 答對了！你找到正確方法，繼續向前冒險！':'再試一次！可以觀察題目中的數字關係，想想還有什麼方法。';render()}
+else {if(!/^\d+$/.test(state.answer.trim())){state.feedback='請輸入有效的正整數。';render();return}good=Number(state.answer)===ex}
+state.tries[state.question]++;state.passed=good;state.feedback=good?'🎉 答對了！你找到正確方法，繼續向前冒險！':diagnosticFeedback(t,ex);render()}
 function next(){if(!state.passed)return;const l=data.levels[state.level];if(l[0]==='5-3')storeInk();if(state.question<l[3].length-1){state.question++;reset();state.passed=false;render();return}const maxTries=Math.max(...state.tries),failed=l[0]==='5-3'&&state.questionOutcome.includes('再加油'),stars=failed?0:Math.max(1,6-maxTries);saved[l[0]]=Math.max(saved[l[0]]||0,stars);if(l[0]==='5-3'){saved.__handwriting=saved.__handwriting||{};saved.__handwriting[l[0]]={studentId:currentStudent,savedAt:new Date().toISOString(),questions:state.handwritingByQuestion};}
  const history=saved.__plays[l[0]]||(saved.__plays[l[0]]=[]);
  const thisRun={studentId:currentStudent,playNumber:history.length+1,startedAt:state.runStart,finishedAt:new Date().toISOString(),levelId:l[0],title:l[2],stars,attempts:[...state.tries],hints:[...state.hintsByQuestion],firstTryCorrect:state.tries.filter((n,i)=>n===1&&state.hintsByQuestion[i]===0&&(l[0]!=='5-3'||state.questionOutcome[i]==='答對')).length,completed:true,topics:l[0]==='5-3'?l[3].map(t=>t.topic):undefined,questionOutcomes:l[0]==='5-3'?[...state.questionOutcome]:undefined,answerHistory:l[0]==='5-3'?JSON.parse(JSON.stringify(state.questionSubmissions)):undefined,handwriting:l[0]==='5-3'?JSON.parse(JSON.stringify(state.handwritingByQuestion)):undefined};
@@ -617,7 +617,7 @@ function studyRecord(kind,data){
   student_id:currentStudent,
   study_session_code:String(FACTOR_STUDY_CONFIG.studySessionCode||'').trim(),
   cycle:String(FACTOR_STUDY_CONFIG.cycle||'V1'),
-  app_version:String(FACTOR_STUDY_CONFIG.appVersion||''),
+  app_version:String(TEACHING_REVISION||FACTOR_STUDY_CONFIG.appVersion||''),
   data_mode:String(FACTOR_STUDY_CONFIG.dataMode||'TECH_TEST'),
   session_id:state.studySessionId||studySessionId,
   play_number:Number(state.studyPlayNumber||0),
@@ -738,7 +738,7 @@ function studyCheckAnswer(t,value){
  if(Array.isArray(ex)){
   const vals=Array.isArray(value)?value:parseAnswerList(value);
   if(!Array.isArray(vals)||!vals.length)return {valid:false,good:false};
-  return {valid:true,good:vals.length===ex.length&&ex.every(x=>vals.includes(x))};
+  return {valid:true,good:vals.length===ex.length&&ex.every((x,i)=>t.kind==='listmultiples'?x===vals[i]:vals.includes(x))};
  }
  const valid=/^\d+$/.test(String(value||''));
  return {valid:valid,good:valid&&Number(value)===ex};
@@ -748,7 +748,7 @@ function studyTopic(levelValue,t){
  return ['因數','倍數','公因數','公倍數','統整應用'][Number(levelValue[1])]||'統整應用';
 }
 function studyInk(qid){
- const lines=state.handwritingByQuestion[qid]||state.ink||[];
+ const lines=(qid===state.question?state.ink:state.handwritingByQuestion[qid])||[];
  return lines.map(function(line){return (Array.isArray(line)?line:[]).map(function(point){
   return [Math.round(Number(point.x||0)*10)/10,Math.round(Number(point.y||0)*10)/10];
  });}).filter(function(line){return line.length;});
@@ -786,6 +786,7 @@ function studyCaptureSubmission(originalSubmit){
   submission_id:submissionId,vector_format:'array_xy_v1',strokes:strokes
  }));
  studyEnqueue(records);
+ if(levelId==='5-3'&&accepted&&outcome==='再加油')next();
 }
 function studyStartLevel(originalStartLevel,i){
  originalStartLevel(i);
@@ -821,8 +822,9 @@ const studyOriginalNext=next;
 next=function(){studyCompleteLevel(studyOriginalNext);};
 GAME_ACTIONS.submit=submit;GAME_ACTIONS.next=next;GAME_ACTIONS.showHint=showHint;
 
-const TEACHING_REVISION='vra-poe-20261213-r2';
+const TEACHING_REVISION='vra-poe-20261213-r3';
 const learningGoals={'1-1':'理解平均分裝、整除及因數的關係。','1-2':'連結方塊陣列、乘法配對與完整因數集合。','1-3':'有系統列出所有因數並檢查遺漏。','2-2':'以固定間距與乘法辨識指定範圍內的正倍數。','2-3':'辨識 2、5、10 的倍數規律。','3-1':'比較兩數因數並找出共同因數。','3-2':'由等長裁切理解最大公因數。','3-3':'由等量分裝理解最大公因數。','4-1':'由共同落點理解最小公倍數。','4-2':'由紙條拼接理解最小公倍數。','4-3':'由週期同步理解最小公倍數。','5-1':'依問題情境辨識適用的數學概念。','5-2':'整合因數及公因倍數概念解決問題。','5-3':'獨立完成四大概念題並記錄解題理由。'};
+function diagnosticFeedback(t,ex){const n=t.nums;if(t.kind==='factors'||t.kind==='rect'){if(state.chosen.some(v=>n[0]%v!==0))return '有些選項無法整除原數。試著排列，檢查是否有剩餘。';return '可能漏掉因數。從 1 開始依序檢查，並記得成對找出乘法因數。';}if(t.kind==='multiples'||t.kind==='digits'){if(state.chosen.some(v=>v%n[0]!==0))return '有些選項不是指定數字的倍數。請用除法檢查餘數。';return '可能漏掉符合條件的倍數。依固定間距列舉，再核對題目範圍。';}if(t.kind==='intersection')return '共同因數必須同時整除兩個數。請分別檢查，再找出交集。';if(t.kind==='gcd'){const v=Number(state.answer);return v>0&&n.every(x=>x%v===0)?'這是共同因數，但還要確認是否最大。':'請檢查這個數能否同時整除兩個數，且沒有剩餘。';}if(t.kind==='lcm'){const v=Number(state.answer);return v>0&&n.every(x=>v%x===0)?'這是共同倍數，但還要確認是否為最小的正公倍數。':'請分別列出兩個數的正倍數，找出第一個共同值。';}if(t.kind==='classify')return '想想題目是在平均分配固定總量，還是尋找重複出現的數量或時間。';return '再檢查題目條件與算式。';}
 function goalText(id){return learningGoals[id]||''}
 function inquiryActive(){return state.screen==='game'&&state.question===0&&['1-2','2-2','3-2','4-3'].includes(data.levels[state.level][0])}
 function inquiryLocked(){return inquiryActive()&&state.inquiry.phase===0}
@@ -830,20 +832,19 @@ function inquiryPrompts(t){const id=data.levels[state.level][0],n=t.nums;if(id==
 function inquiryField(key,label){return '<label for="inquiry-'+key+'">'+esc(label)+'</label><textarea id="inquiry-'+key+'" maxlength="500" data-inquiry="'+key+'">'+esc(state.inquiry[key]||'')+'</textarea>'}
 function inquiryPanel(t){if(!inquiryActive())return '';const p=state.inquiry,q=inquiryPrompts(t);return '<section class="inquiry-panel">'+(p.phase===0?'<h3>P 預測</h3>'+inquiryField('prediction',q[0])+inquiryField('reason','說明你預測的理由。')+'<button class="btn" data-game-click="beginInquiry()">確認預測，開始操作</button>':'<h3>O 觀察、E 解釋</h3><p>原先預測：'+esc(p.prediction)+'</p>'+inquiryField('observation',q[1])+inquiryField('explanation',q[2])+'<p>請先操作下方模型，再完成觀察及解釋。完成作答後才能前往下一題。</p>')+'<p class="small">只寫數學想法，不填姓名或個人資料。探究紀錄保留於本機及學習總表匯出檔，暫不新增後台欄位；不計星等。</p></section>'}
 function beginInquiry(){if(!inquiryLocked())return;const p=state.inquiry;if(!p.prediction.trim()||!p.reason.trim()){alert('請先完成預測及理由。');return;}p.phase=1;p.predictedAt=new Date().toISOString();render()}
-function noteAction(){if(inquiryActive()&&!inquiryLocked())state.inquiry.actions++}
-function finishInquiry(){if(!inquiryActive())return true;const p=state.inquiry;if(p.phase===0||!p.actions||!p.observation.trim()||!p.explanation.trim()){alert('請完成至少一次操作、觀察結果及解釋。');return false;}if(!p.done){saved.__inquiry=Array.isArray(saved.__inquiry)?saved.__inquiry:[];saved.__inquiry.push({revision:TEACHING_REVISION,level_id:data.levels[state.level][0],question_index:state.question+1,session_id:state.studySessionId,prediction:p.prediction,prediction_reason:p.reason,predicted_at:p.predictedAt,observation:p.observation,explanation:p.explanation,actions:p.actions,completed_at:new Date().toISOString()});p.done=true;store()}return true}
+function noteAction(kind,value){if(!inquiryActive()||inquiryLocked())return;const p=state.inquiry,last=p.history[p.history.length-1];if(last&&last.kind===kind&&last.value===value)return;p.actions++;if(p.history.length<300)p.history.push({kind,value,at:new Date().toISOString()});}
+function finishInquiry(){if(!inquiryActive())return true;const p=state.inquiry;if(p.phase===0||!p.actions||!p.observation.trim()||!p.explanation.trim()){alert('請完成至少一次操作、觀察結果及解釋。');return false;}if(!p.done){saved.__inquiry=Array.isArray(saved.__inquiry)?saved.__inquiry:[];saved.__inquiry.push({revision:TEACHING_REVISION,level_id:data.levels[state.level][0],question_index:state.question+1,session_id:state.studySessionId,prediction:p.prediction,prediction_reason:p.reason,predicted_at:p.predictedAt,observation:p.observation,explanation:p.explanation,actions:p.actions,operation_history:p.history.slice(),history_truncated:p.actions>p.history.length,completed_at:new Date().toISOString()});p.done=true;store()}return true}
 function exploreMultiples(t){const [a,lo,hi]=t.nums,cur=state.jumpSteps?Math.ceil(lo/a)*a+(state.jumpSteps-1)*a:0;return '<section class="math-visual"><h3>動態倍數數線</h3><p>每次增加 '+a+'；目前落點：'+cur+'</p><button class="btn alt" data-game-click="jumpMultiple()">下一個倍數</button><button class="btn alt" data-game-click="resetJump()">重置</button><div class="explore-line">'+Array.from({length:hi-lo+1},(_,i)=>lo+i).map(v=>'<span class="'+(v<=cur&&v%a===0?'hit':'')+'">'+v+'</span>').join('')+'</div><p>比較相鄰落點的差，再用乘法檢查。</p></section>'}
-function jumpMultiple(){const [a,lo,hi]=item().nums;if(Math.ceil(lo/a)*a+state.jumpSteps*a<=hi){state.jumpSteps++;noteAction();render()}}
+function jumpMultiple(){const [a,lo,hi]=item().nums;if(Math.ceil(lo/a)*a+state.jumpSteps*a<=hi){state.jumpSteps++;noteAction('multiple_landing',Math.ceil(lo/a)*a+(state.jumpSteps-1)*a);render()}}
 function resetJump(){state.jumpSteps=0;render()}
 function explorePair(t){const [a,b]=t.nums,k=state.jumpSteps;const end=Math.max(k*a,k*b,1);return '<section class="math-visual"><h3>雙人跳格實驗</h3><p>兔子每次跳 '+a+' 格，熊每次跳 '+b+' 格。比較兩條路已走過的落點。</p><button class="btn alt" data-game-click="pairStep()">各跳一步</button><button class="btn alt" data-game-click="resetJump()">重置</button><p>兔子落點：'+Array.from({length:k+1},(_,i)=>i*a).join('、')+'</p><p>熊落點：'+Array.from({length:k+1},(_,i)=>i*b).join('、')+'</p><p>共同落點（不含起點）：'+Array.from({length:k},(_,i)=>(i+1)*a).filter(v=>v%b===0&&v<=k*b).join('、')+'</p></section>'}
 function pairStep(){if(state.jumpSteps<30){state.jumpSteps++;render()}}
 function exploreJoin(t){const [a,b]=t.nums,x=state.joinA*a,y=state.joinB*b;return '<section class="math-visual"><h3>紙條拼接實驗</h3><p>分別增加紙條段數，找出最短等長組合。</p><button class="btn alt" data-game-click="joinStep(1)">A 加一段</button><button class="btn alt" data-game-click="joinStep(2)">B 加一段</button><button class="btn alt" data-game-click="joinStep(0)">重置</button><p>A：'+state.joinA+' × '+a+' = '+x+' 公分</p>'+bandParts(x,a,'ribbon-a')+'<p>B：'+state.joinB+' × '+b+' = '+y+' 公分</p>'+bandParts(y,b,'ribbon-b')+'<p>'+(x===y?'目前等長，想想是否最短。':'目前相差 '+Math.abs(x-y)+' 公分。')+'</p></section>'}
 function joinStep(which){if(which===0){state.joinA=1;state.joinB=1}else if(which===1&&state.joinA<24)state.joinA++;else if(which===2&&state.joinB<24)state.joinB++;render()}
 document.addEventListener('input',function(e){const k=e.target.getAttribute('data-inquiry');if(k&&['prediction','reason','observation','explanation'].includes(k)&&state.inquiry)state.inquiry[k]=e.target.value.slice(0,500)});
-for(const key of ['setTry','setNumericTry','setClock']){} 
-const oldSetTry=setTry;setTry=function(v,live){noteAction();return oldSetTry(v,live)};
-const oldSetNumericTry=setNumericTry;setNumericTry=function(v,live){noteAction();return oldSetNumericTry(v,live)};
-const oldSetClock=setClock;setClock=function(v,live){noteAction();return oldSetClock(v,live)};
+const oldSetTry=setTry;setTry=function(v,live){const before=state.tryCount;const result=oldSetTry(v,live);if(state.tryCount!==before)noteAction('array_width',state.tryCount);return result};
+const oldSetNumericTry=setNumericTry;setNumericTry=function(v,live){const before=state.tryCount;const result=oldSetNumericTry(v,live);if(state.tryCount!==before)noteAction('segment_length',state.tryCount);return result};
+const oldSetClock=setClock;setClock=function(v,live){const before=state.clockTime;const result=oldSetClock(v,live);if(state.clockTime!==before)noteAction('clock_second',state.clockTime);return result};
 const teachingNext=next;next=function(){if(!finishInquiry())return;return teachingNext()};
 const teachingSubmit=submit;submit=function(){if(inquiryLocked())return;return teachingSubmit()};
 const teachingHint=showHint;showHint=function(){if(inquiryLocked())return;return teachingHint()};
