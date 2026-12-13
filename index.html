@@ -156,7 +156,7 @@ const state={screen:'home',world:0,pendingLevel:null,loginError:'',level:0,quest
 const store=()=>{if(!currentStudent)return;try{localStorage.setItem(studentDataPrefix+currentStudent,JSON.stringify(saved))}catch{}};
 const factors=n=>Array.from({length:n},(_,i)=>i+1).filter(x=>n%x===0);
 const gcd=(a,b)=>b?gcd(b,a%b):a;const lcm=(a,b)=>a/gcd(a,b)*b;
-function navbar(){return `<div class="bar"><div><div class="logo">✦ 因倍數大冒險</div><div class="small">童話花園｜國小五年級數學互動遊戲${currentStudent?'｜目前：'+esc(currentStudent):''}</div></div><span class="preview study-status" aria-live="polite">${studyStatusLabel()}</span><span class="study-sync-message" role="status" aria-live="polite"></span><button class="back study-retry" type="button" hidden data-game-click="retryStudySync">重新同步</button><button class="back" data-game-click="go('report')">📋 學習總表</button><button class="back" data-game-click="go('home')">🗺️ 冒險地圖</button></div>`}
+function navbar(){return `<div class="bar"><div><div class="logo">✦ 因倍數大冒險</div><div class="small">童話花園｜國小五年級數學互動遊戲${currentStudent?'｜目前：'+esc(currentStudent):''}</div></div><span class="preview study-status" aria-live="polite">${studyStatusLabel()}</span><span class="study-sync-message" role="status" aria-live="polite"></span><button class="back study-retry" type="button" hidden data-game-click="retryStudySync()">重新同步</button><button class="back" data-game-click="go('report')">📋 學習總表</button><button class="back" data-game-click="go('home')">🗺️ 冒險地圖</button></div>`}
 function shell(inner){$('#app').innerHTML=`<div class="shell">${navbar()}${inner}<div class="footer">GitHub Pages 學生端｜<span class="study-footer-status">${studyStatusLabel()}</span>｜正式研究須待研究程序確認後開始</div></div>`;if(state.screen==='game'&&data.levels[state.level][0]==='5-3')attachInk()}
 function go(screen){state.screen=screen;render();window.scrollTo(0,0)}
 function world(i){state.world=i;go('world')}
@@ -169,17 +169,18 @@ function level(i){
 function loginPanel(){
  const l=data.levels[state.pendingLevel];
  if(!l)return '<div class="login-card">請先選擇關卡。</div>';
- return `<section class="login-card"><div class="login-icon">🔑🌷</div><div class="eyebrow" style="color:#438878">BEFORE EVERY LEVEL</div><h1>進入關卡前，請輸入學生代碼</h1><p>即將挑戰 <strong>${esc(l[0])} ${esc(l[2])}</strong><br>每次重玩同一關，也需要重新輸入代碼。</p><form data-game-submit="student" autocomplete="off"><label for="student-entry">學生代碼（例如 S01）</label><input id="student-entry" name="student" required maxlength="6" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="S01" aria-describedby="login-note login-error" autofocus><div class="small" id="login-note">請輸入教師提供的匿名代碼；勿輸入姓名。試玩可使用 TEST01。</div>${state.loginError?`<p id="login-error" role="alert" class="login-error">${esc(state.loginError)}</p>`:'<p id="login-error" aria-live="polite"></p>'}<div class="row"><button class="btn" type="submit">確認代碼，開始挑戰 →</button><button class="btn alt" type="button" data-game-click="world(${l[1]})">返回選關</button></div></form><div class="small" style="margin-top:18px">本機依學生代碼分開存放星等及每次重玩的結果；不會上傳後台。學生代碼不能作為身分驗證。</div></section>`;
+ return `<section class="login-card"><div class="login-icon">🔑🌷</div><div class="eyebrow" style="color:#438878">BEFORE EVERY LEVEL</div><h1>進入關卡前，請輸入學生代碼</h1><p>即將挑戰 <strong>${esc(l[0])} ${esc(l[2])}</strong><br>每次重玩同一關，也需要重新輸入代碼。</p><form data-game-submit="student" autocomplete="off"><label for="student-entry">學生代碼（例如 S01）</label><input id="student-entry" name="student" required maxlength="6" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" placeholder="S01" aria-describedby="login-note login-error" autofocus><div class="small" id="login-note">目前為技術測試，請使用 TEST01；勿輸入真實姓名、學號或其他個人資訊。匿名代碼不等於身分驗證，請勿共用裝置查看他人紀錄。</div>${state.loginError?`<p id="login-error" role="alert" class="login-error">${esc(state.loginError)}</p>`:'<p id="login-error" aria-live="polite"></p>'}<div class="row"><button class="btn" type="submit">確認代碼，開始挑戰 →</button><button class="btn alt" type="button" data-game-click="world(${l[1]})">返回選關</button></div></form><div class="small" style="margin-top:18px">本機依學生代碼分開存放星等及每次重玩的結果；不會上傳後台。學生代碼不能作為身分驗證。</div></section>`;
 }
 function confirmStudent(event){
  event.preventDefault();
  const input=document.querySelector('#student-entry');
  const code=String(input?.value||'').trim().toUpperCase();
- if(!/^(S(?:0[1-9]|1[0-3]|1[4-9]|2[0-6])|TEST01)$/.test(code)){
-  state.loginError='請輸入有效匿名學生代碼（S01～S26），或測試代碼 TEST01。';
+ if(FACTOR_STUDY_CONFIG.dataMode==='TECH_TEST'?code!=='TEST01':!/^(S(?:0[1-9]|1[0-9]|2[0-6]))$/.test(code)){
+  state.loginError=FACTOR_STUDY_CONFIG.dataMode==='TECH_TEST'?'技術測試僅開放 TEST01。':'請輸入教師提供的有效匿名代碼。';
   const error=document.querySelector('#login-error');if(error){error.textContent=state.loginError;error.className='login-error';}
   input?.focus();return;
  }
+ if(currentStudent&&currentStudent!==code&&(studyState.busy||studyQueue().length)){state.loginError='目前仍有待同步資料，請先通知教師完成同步，再切換代碼。';const error=document.querySelector('#login-error');if(error)error.textContent=state.loginError;return;}
  currentStudent=code;
  loadStudentData(code);
  const i=state.pendingLevel;
@@ -631,6 +632,7 @@ function studyRecord(kind,data){
 }
 function studyEnqueue(records){
  if(!currentStudent||!Array.isArray(records)||!records.length)return;
+ if(FACTOR_STUDY_CONFIG.dataMode==='TECH_TEST'&&currentStudent!=='TEST01')return;
  const queue=studyQueue(),seen=new Set(queue.map(studyQueueKey));
  for(const record of records){
   const key=studyQueueKey(record);
@@ -669,7 +671,13 @@ function retryStudySync(){
  studySetStatus('queued','已手動要求重新同步，正在等待 Apps Script 回執。');void studyFlush();
 }
 window.addEventListener('message',function(event){
- if(!studyBridgeFrame)return;
+ if(!studyBridgeFrame||!event.source)return;
+ // Apps Script may host its bridge inside a nested iframe. Require ancestry and configured origin.
+ const configuredOrigin=String(FACTOR_STUDY_CONFIG.bridgeOrigin||'').replace(/\/$/,'');
+ if(!configuredOrigin||event.origin!==configuredOrigin)return;
+ let source=event.source,belongs=false;
+ try{for(let i=0;i<8&&source;i++){if(source===studyBridgeFrame.contentWindow){belongs=true;break;}const parent=source.parent;if(parent===source)break;source=parent;}}catch{return;}
+ if(!belongs)return;
  const msg=event.data||{};
  if(msg.type==='factor-adventure-bridge-ready'){
   const configured=String(FACTOR_STUDY_CONFIG.bridgeOrigin||'').replace(/\/$/,'');
@@ -683,7 +691,8 @@ window.addEventListener('message',function(event){
  const pending=studyPending.get(msg.requestId);if(!pending)return;
  studyPending.delete(msg.requestId);clearTimeout(pending.timer);
  if(msg.ok===false)pending.reject(new Error(String(msg.error||'Apps Script 回傳失敗')));
- else pending.resolve(msg.result||{ok:true});
+ else if(msg.ok===true&&msg.result&&msg.result.ok===true)pending.resolve(msg.result);
+ else pending.reject(new Error('Apps Script 未提供明確成功回執'));
 });
 function studyPostBatch(batch){
  studyEnsureBridge();
@@ -697,12 +706,13 @@ function studyPostBatch(batch){
 }
 async function studyFlush(){
  if(studyState.busy||!currentStudent||!FACTOR_STUDY_CONFIG.bridgeUrl||!studyQueue().length)return;
+ if(FACTOR_STUDY_CONFIG.dataMode==='TECH_TEST'&&currentStudent!=='TEST01')return;
  studyState.busy=true;studyEnsureBridge();
  try{
   while(studyQueue().length){
    const batch=studyQueue().slice(0,8);
    const result=await studyPostBatch(batch);
-   if(!result||result.ok===false)throw new Error(String(result&&result.error||'Apps Script 未確認寫入'));
+   if(!result||result.ok!==true)throw new Error(String(result&&result.error||'Apps Script 未確認寫入'));
    const keys=new Set(batch.map(studyQueueKey));
    saved.__studyQueue=studyQueue().filter(record=>!keys.has(studyQueueKey(record)));
    store();
@@ -717,12 +727,14 @@ async function studyFlush(){
 window.addEventListener('online',function(){studyEnsureBridge();void studyFlush();});
 document.addEventListener('visibilitychange',function(){if(!document.hidden){studyEnsureBridge();void studyFlush();}});
 function studyAnswerValue(t){
+ if(data.levels[state.level][0]==='5-3')return String(state.answer||'').trim();
  if(t.kind==='classify')return state.assign.slice();
  if(['factors','rect','multiples','digits','intersection'].includes(t.kind))return state.chosen.slice();
  return String(state.answer||'').trim();
 }
 function studyCheckAnswer(t,value){
  const ex=expected(t);
+ if(t.kind==='classify'){const valid=Array.isArray(value)&&value.length===ex.length&&ex.every((_,i)=>Boolean(value[i]));return {valid,good:valid&&ex.every((v,i)=>v===value[i])};}
  if(Array.isArray(ex)){
   const vals=Array.isArray(value)?value:parseAnswerList(value);
   if(!Array.isArray(vals)||!vals.length)return {valid:false,good:false};
