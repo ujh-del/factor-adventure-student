@@ -11,6 +11,6 @@ window.FACTOR_STUDY_CONFIG = Object.freeze({
   studySessionCode: 'V1-TECH-TEST',
   dataMode: 'TECH_TEST',
   cycle: 'V1',
-  appVersion: 'vra-poe-20261213-r5',
+  appVersion: 'vra-poe-20261213-r5.1',
   maxQueue: 1000
 });
