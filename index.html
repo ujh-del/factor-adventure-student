@@ -786,7 +786,13 @@ function studyCaptureSubmission(originalSubmit){
   submission_id:submissionId,vector_format:'array_xy_v1',strokes:strokes
  }));
  studyEnqueue(records);
- if(levelId==='5-3'&&accepted&&outcome==='再加油')next();
+ if(levelId==='5-3'&&accepted&&outcome==='再加油'){
+  // 先讓已提交的手寫／作答紀錄進入佇列並短暫顯示結果，再自動前往下一題。
+  const holdLevel=state.level,holdQuestion=qid,holdSession=state.studySessionId;
+  setTimeout(function(){
+   if(state.screen==='game'&&state.level===holdLevel&&state.question===holdQuestion&&state.studySessionId===holdSession&&state.passed&&state.questionOutcome[holdQuestion]==='再加油')next();
+  },900);
+ }
 }
 function studyStartLevel(originalStartLevel,i){
  originalStartLevel(i);
