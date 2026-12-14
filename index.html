@@ -822,7 +822,7 @@ const studyOriginalNext=next;
 next=function(){studyCompleteLevel(studyOriginalNext);};
 GAME_ACTIONS.submit=submit;GAME_ACTIONS.next=next;GAME_ACTIONS.showHint=showHint;
 
-const TEACHING_REVISION='vra-poe-20261213-r5.1';
+const TEACHING_REVISION='vra-poe-20261214-r5.3';
 const learningGoals={'1-1':'理解平均分裝、整除及因數的關係。','1-2':'連結方塊陣列、乘法配對與完整因數集合。','1-3':'有系統列出所有因數並檢查遺漏。','2-2':'以固定間距與乘法辨識指定範圍內的正倍數。','2-3':'辨識 2、5、10 的倍數規律。','3-1':'比較兩數因數並找出共同因數。','3-2':'由等長裁切理解最大公因數。','3-3':'由等量分裝理解最大公因數。','4-1':'由共同落點理解最小公倍數。','4-2':'由紙條拼接理解最小公倍數。','4-3':'由週期同步理解最小公倍數。','5-1':'依問題情境辨識適用的數學概念。','5-2':'整合因數及公因倍數概念解決問題。','5-3':'獨立完成四大概念題並記錄解題理由。'};
 function diagnosticFeedback(t,ex){const n=t.nums;if(t.kind==='factors'||t.kind==='rect'){if(state.chosen.some(v=>n[0]%v!==0))return '有些選項無法整除原數。試著排列，檢查是否有剩餘。';return '可能漏掉因數。從 1 開始依序檢查，並記得成對找出乘法因數。';}if(t.kind==='multiples'||t.kind==='digits'){if(state.chosen.some(v=>v%n[0]!==0))return '有些選項不是指定數字的倍數。請用除法檢查餘數。';return '可能漏掉符合條件的倍數。依固定間距列舉，再核對題目範圍。';}if(t.kind==='intersection')return '共同因數必須同時整除兩個數。請分別檢查，再找出交集。';if(t.kind==='gcd'){const v=Number(state.answer);return v>0&&n.every(x=>x%v===0)?'這是共同因數，但還要確認是否最大。':'請檢查這個數能否同時整除兩個數，且沒有剩餘。';}if(t.kind==='lcm'){const v=Number(state.answer);return v>0&&n.every(x=>v%x===0)?'這是共同倍數，但還要確認是否為最小的正公倍數。':'請分別列出兩個數的正倍數，找出第一個共同值。';}if(t.kind==='classify')return '想想題目是在平均分配固定總量，還是尋找重複出現的數量或時間。';return '再檢查題目條件與算式。';}
 const INQUIRY_COLUMNS=['record_id','student_id','study_session_code','cycle','data_mode','revision','session_id','level_id','question_index','prediction','prediction_reason','predicted_at','observation','explanation','actions','operation_history','history_truncated','completed_at'];
